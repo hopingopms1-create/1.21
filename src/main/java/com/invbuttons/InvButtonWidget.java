@@ -18,7 +18,7 @@ import org.lwjgl.glfw.GLFW;
  *
  * 1.21.11 fixes:
  *  - ButtonWidget ke andar nested class "Text" hai, isliye net.minecraft.text.Text fully-qualified likha hai.
- *  - renderWidget/drawButton final hain, isliye render() override karke apna drawing kiya.
+ *  - render/renderWidget/drawButton final hain, isliye drawIcon() me apna drawing kiya.
  *  - DrawContext.drawBorder hat gaya, isliye fill() se border banaya.
  */
 public class InvButtonWidget extends ButtonWidget.Text {
@@ -45,8 +45,10 @@ public class InvButtonWidget extends ButtonWidget.Text {
         return c.startsWith("/") ? c.substring(1) : c;
     }
 
+    // render()/renderWidget() final hain. Vanilla renderWidget drawIcon() ko call karta hai,
+    // isliye position, drag aur poora drawing yahin hota hai. (Vanilla background alpha 0 hai.)
     @Override
-    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+    protected void drawIcon(DrawContext ctx, int mouseX, int mouseY, float delta) {
         HandledScreenAccessor acc = (HandledScreenAccessor) screen;
         int px = acc.invbuttons$getX(), py = acc.invbuttons$getY();
 
@@ -56,8 +58,6 @@ public class InvButtonWidget extends ButtonWidget.Text {
         setY(py + entry.y);
         setWidth(entry.size);
         setHeight(entry.size);
-
-        super.render(ctx, mouseX, mouseY, delta); // tooltip + hover state (background alpha 0 hai)
 
         boolean hovered = mouseX >= getX() && mouseX < getX() + entry.size
                 && mouseY >= getY() && mouseY < getY() + entry.size;
@@ -76,10 +76,7 @@ public class InvButtonWidget extends ButtonWidget.Text {
         }
     }
 
-    // Vanilla icon/label nahi chahiye, sab render() me draw ho raha hai.
-    @Override
-    protected void drawIcon(DrawContext context, int mouseX, int mouseY, float deltaTicks) { }
-
+    // Vanilla label nahi chahiye.
     @Override
     protected void drawLabel(DrawnTextConsumer drawer) { }
 
