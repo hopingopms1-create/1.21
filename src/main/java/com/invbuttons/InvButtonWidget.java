@@ -2,22 +2,26 @@ package com.invbuttons;
 
 import com.invbuttons.mixin.HandledScreenAccessor;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.DrawnTextConsumer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
-import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 /**
  * Ek inventory button. Click = command chalao.
  * Edit mode me: left-click dabake drag karo, chhodte hi position save.
- * (Drag GLFW se poll hota hai, isliye alag-alag MC versions ke input API changes se bachta hai.)
+ *
+ * 1.21.11 fixes:
+ *  - ButtonWidget ke andar nested class "Text" hai, isliye net.minecraft.text.Text fully-qualified likha hai.
+ *  - renderWidget/drawButton final hain, isliye render() override karke apna drawing kiya.
+ *  - DrawContext.drawBorder hat gaya, isliye fill() se border banaya.
  */
-public class InvButtonWidget extends ButtonWidget {
+public class InvButtonWidget extends ButtonWidget.Text {
 
     private final ButtonConfig.Entry entry;
     private final HandledScreen<?> screen;
@@ -27,12 +31,14 @@ public class InvButtonWidget extends ButtonWidget {
     private int grabX, grabY;
 
     public InvButtonWidget(HandledScreen<?> screen, ButtonConfig.Entry entry) {
-        super(0, 0, entry.size, entry.size, Text.literal(entry.name),
+        super(0, 0, entry.size, entry.size, net.minecraft.text.Text.literal(entry.name),
                 btn -> InvButtonsMod.press(entry), DEFAULT_NARRATION_SUPPLIER);
         this.entry = entry;
         this.screen = screen;
         this.icon = new ItemStack(Registries.ITEM.get(Identifier.of(entry.item)));
-        setTooltip(Tooltip.of(Text.literal(entry.name + "  §7(/" + strip(entry.command) + ")")));
+        this.setAlpha(0f); // vanilla button background chhupa do, hum apna style draw karte hain
+        setTooltip(Tooltip.of(net.minecraft.text.Text.literal(
+                entry.name + "  \u00a77(/" + strip(entry.command) + ")")));
     }
 
     private static String strip(String c) {
@@ -40,7 +46,7 @@ public class InvButtonWidget extends ButtonWidget {
     }
 
     @Override
-    public void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
+    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         HandledScreenAccessor acc = (HandledScreenAccessor) screen;
         int px = acc.invbuttons$getX(), py = acc.invbuttons$getY();
 
@@ -51,6 +57,8 @@ public class InvButtonWidget extends ButtonWidget {
         setWidth(entry.size);
         setHeight(entry.size);
 
+        super.render(ctx, mouseX, mouseY, delta); // tooltip + hover state (background alpha 0 hai)
+
         boolean hovered = mouseX >= getX() && mouseX < getX() + entry.size
                 && mouseY >= getY() && mouseY < getY() + entry.size;
 
@@ -58,10 +66,22 @@ public class InvButtonWidget extends ButtonWidget {
         ctx.drawItem(icon, getX() + (entry.size - 16) / 2, getY() + (entry.size - 16) / 2);
 
         if (InvButtonsMod.editMode) {
-            ctx.drawBorder(getX() - 1, getY() - 1, entry.size + 2, entry.size + 2,
-                    dragging ? 0xFF55FF55 : 0xFFFFFF55);
+            int col = dragging ? 0xFF55FF55 : 0xFFFFFF55;
+            int x1 = getX() - 1, y1 = getY() - 1;
+            int x2 = getX() + entry.size + 1, y2 = getY() + entry.size + 1;
+            ctx.fill(x1, y1, x2, y1 + 1, col);
+            ctx.fill(x1, y2 - 1, x2, y2, col);
+            ctx.fill(x1, y1, x1 + 1, y2, col);
+            ctx.fill(x2 - 1, y1, x2, y2, col);
         }
     }
+
+    // Vanilla icon/label nahi chahiye, sab render() me draw ho raha hai.
+    @Override
+    protected void drawIcon(DrawContext context, int mouseX, int mouseY, float deltaTicks) { }
+
+    @Override
+    protected void drawLabel(DrawnTextConsumer drawer) { }
 
     private void handleDrag(int mouseX, int mouseY, int px, int py) {
         long win = MinecraftClient.getInstance().getWindow().getHandle();
