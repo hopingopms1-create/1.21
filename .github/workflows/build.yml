@@ -23,9 +23,6 @@ jobs:
         with:
           gradle-version: current
 
-      - name: Latest Fabric versions fetch karo
-        run: python3 .github/scripts/update_versions.py
-
       - name: Build
         run: gradle build --no-daemon
 
